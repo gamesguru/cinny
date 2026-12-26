@@ -1,7 +1,8 @@
 // Paste into the Cinny browser console.
-// Change ROOM_ID on the next line for a different room, then rerun.
+// Enter the room ID when prompted.
 (async () => {
-  const ROOM_ID = '!nA3iIjOXxla4QtQvED:nutra.tk';
+  const roomId = window.prompt('Room ID to export (for example: !room:server)')?.trim();
+  if (!roomId) throw new Error('A room ID is required');
 
   function findCtx() {
     const isCt = (v) =>
@@ -94,14 +95,15 @@
     : await ctx.getCrypto().exportRoomKeysAsJson();
 
   const all = JSON.parse(keysJson);
-  const roomKeys = all.filter((k) => k.room_id === ROOM_ID);
-  console.log(`Found ${roomKeys.length} key(s) for ${ROOM_ID} out of ${all.length}`);
+  const roomKeys = all.filter((k) => k.room_id === roomId);
+  console.log(`Found ${roomKeys.length} key(s) for ${roomId} out of ${all.length}`);
 
   if (!roomKeys.length) {
     console.log('Rooms present:', [...new Set(all.map((k) => k.room_id))]);
     return;
   }
 
+  window.roomId = roomId;
   window.roomKeys = roomKeys;
   const raw = JSON.stringify(roomKeys, null, 2);
   try {
