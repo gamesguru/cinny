@@ -1,21 +1,18 @@
 // Paste into the Cinny browser console to download encrypted keys for one room.
 (async () => {
-  delete window.ct;
-  delete window.roomId;
-  delete window.roomKeys;
-
   const roomId = window.prompt('Room ID to export (for example: !room:server)')?.trim();
   if (!roomId) throw new Error('A room ID is required');
 
   function findCtx() {
     const isCt = (v) =>
-      v && typeof v === 'object' && v.session &&
-      typeof v.session.userId === 'string' && v.machine && v.machine.roomKeys;
+      v &&
+      typeof v === 'object' &&
+      v.session &&
+      typeof v.session.userId === 'string' &&
+      v.machine &&
+      v.machine.roomKeys;
 
-    const isMx = (v) =>
-      v && typeof v === 'object' && typeof v.getCrypto === 'function';
-
-    const good = (v) => (isCt(v) || isMx(v) ? v : null);
+    const good = (v) => (isCt(v) ? v : null);
 
     const check = (v) => {
       if (!v || typeof v !== 'object') return null;
@@ -90,11 +87,9 @@
 
   const ctx = findCtx();
   if (!ctx) throw new Error('Client context not found');
-  console.log('User:', ctx.session ? ctx.session.userId : '(v4 client)');
+  console.log('User:', ctx.session.userId);
 
-  const keysJson = ctx.machine
-    ? await ctx.machine.roomKeys.exportRoomKeysToJson()
-    : await ctx.getCrypto().exportRoomKeysAsJson();
+  const keysJson = await ctx.machine.roomKeys.exportRoomKeysToJson();
 
   const all = JSON.parse(keysJson);
   const roomKeys = all.filter((k) => k.room_id === roomId);
@@ -113,9 +108,7 @@
   );
 
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(
-    new Blob([encrypted], { type: 'text/plain;charset=us-ascii' })
-  );
+  a.href = URL.createObjectURL(new Blob([encrypted], { type: 'text/plain;charset=us-ascii' }));
   a.download = 'cinny-room-keys.txt';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
