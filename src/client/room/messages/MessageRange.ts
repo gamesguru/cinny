@@ -78,7 +78,12 @@ export class MessageRange implements Disposable {
           start: size <= MessageRange.rangeLimit ? 0 : lenAdded + this.info.read.start,
           end: lenAdded + this.info.read.end,
         });
+        return;
       }
+      // Publish the range again even though it did not move, so that the view
+      // can draw the loaded messages or request the next page. Otherwise it
+      // gets stuck when the forward anchor never leaves the viewport.
+      this.setRange({ ...this.info.read });
       return;
     }
 
