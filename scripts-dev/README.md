@@ -1,22 +1,11 @@
-# Export encryption keys for one room from Cinny
+# Export encrypted room keys from Cinny
 
-These scripts are meant to be pasted into the Cinny browser DevTools console.
+Paste `1-export-raw.js` into the Cinny browser DevTools console. It prompts for a required room ID, exports that room's keys, encrypts them, and downloads `cinny-room-keys.txt`.
 
-## Steps
+Import the file via Cinny Settings -> Devices -> Local Backup -> Import Messages Data.
 
-1. Open Cinny in the browser, logged in, and make sure the room's messages have loaded.
-2. Open DevTools Console.
-3. Paste the contents of `1-export-raw.js` and run it.
-   - Downloads `cinny-room-keys.json` (raw JSON for only that room).
-   - Also copies the JSON to the clipboard.
-   - Prompts for a required room ID, then sets `window.ct`, `window.roomId`, and `window.roomKeys` for the next script.
-4. Wait for it to finish, then paste and run `2-encrypt-for-import.js`.
-   - Downloads `cinny-room-keys.txt`, encrypted with password `password`.
-   - Import that file via Cinny Settings -> Devices -> Local Backup -> Import Messages Data.
-
-To export another room, rerun step 3 and enter that room's ID at the prompt. If the page was reloaded between steps, rerun `1-export-raw.js` first.
+Make sure the room's messages have loaded before running the script. Rerun it to export another room.
 
 ## Notes
 
-- The password `password` is intentionally insecure. Change `const password` in `2-encrypt-for-import.js` if needed.
-- The raw JSON download is unencrypted; delete it when you're done.
+- The file uses the password `password`. Change `const password` in `1-export-raw.js` if needed.

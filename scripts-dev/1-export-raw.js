@@ -1,6 +1,9 @@
-// Paste into the Cinny browser console.
-// Enter the room ID when prompted.
+// Paste into the Cinny browser console to download encrypted keys for one room.
 (async () => {
+  delete window.ct;
+  delete window.roomId;
+  delete window.roomKeys;
+
   const roomId = window.prompt('Room ID to export (for example: !room:server)')?.trim();
   if (!roomId) throw new Error('A room ID is required');
 
@@ -87,7 +90,6 @@
 
   const ctx = findCtx();
   if (!ctx) throw new Error('Client context not found');
-  window.ct = ctx;
   console.log('User:', ctx.session ? ctx.session.userId : '(v4 client)');
 
   const keysJson = ctx.machine
@@ -103,17 +105,20 @@
     return;
   }
 
-  window.roomId = roomId;
-  window.roomKeys = roomKeys;
-  const raw = JSON.stringify(roomKeys, null, 2);
-  try {
-    copy(raw);
-    console.log('Room keys JSON copied to clipboard');
-  } catch {}
+  const password = 'password';
+  const encrypted = ctx.machine.roomKeys.constructor.encryptExportedRoomKeys(
+    JSON.stringify(roomKeys),
+    password,
+    500000
+  );
 
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([raw], { type: 'application/json' }));
-  a.download = 'cinny-room-keys.json';
+  a.href = URL.createObjectURL(
+    new Blob([encrypted], { type: 'text/plain;charset=us-ascii' })
+  );
+  a.download = 'cinny-room-keys.txt';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+
+  console.log(`Saved cinny-room-keys.txt for ${roomId} with password:`, password);
 })().catch((e) => console.error(e));
