@@ -4,15 +4,22 @@ set -euo pipefail
 # Builds the committed state of dev and publishes it as a release on our forge.
 # Our servers install the latest release once a day.
 #
+# The version is built from DEPLOY_VERSION_INTERNAL in .env and the latest
+# upstream tag at the merge-base with upstream. An explicit version argument
+# overrides that.
+#
 # Usage:
-#   npm run release                    # 5.0.3-nutra.1 -> 5.0.3-nutra.2
-#   npm run release 5.0.4-nutra.1      # after merging a new upstream version
-#   npm run release -- --dry-run       # only build, change and publish nothing
+#   npm run release                    # .env: nutra.2 -> v5.0.3-nutra.2
+#   npm run release 5.0.4-nutra.1      # explicit version
+#   npm run release --dry-run          # only build, change and publish nothing
+#   npm run release -- --dry-run       # equivalent
 
 LOGIN="git.nutra.tk"
 REPO="wombat-foundation/cinny"
 REMOTE="helio"
 BRANCH="dev"
+UPSTREAM="origin"
+UPSTREAM_BRANCH="dev"
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
@@ -37,24 +44,30 @@ for arg in "$@"; do
 	esac
 done
 
-if [ -z "$VERSION" ]; then
-	CURRENT=$(node -p "require('./package.json').version")
-	if [[ "$CURRENT" =~ ^(.+-nutra\.)([0-9]+)$ ]]; then
-		VERSION="${BASH_REMATCH[1]}$((BASH_REMATCH[2] + 1))"
-	else
-		VERSION="$CURRENT-nutra.1"
-	fi
-fi
-VERSION="${VERSION#v}"
-TAG="v$VERSION"
-# The updater on the server accepts the same format
-[[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]] || die "invalid version: $VERSION"
+[ -f ./.env ] || die "missing .env; copy .env.template to .env and set DEPLOY_VERSION_INTERNAL"
+# shellcheck source=/dev/null
+source ./.env
+[ -n "${DEPLOY_VERSION_INTERNAL:-}" ] || die "DEPLOY_VERSION_INTERNAL is not set in .env"
 
 command -v tea >/dev/null || die "tea is not installed"
 [ "$(git branch --show-current)" == "$BRANCH" ] || die "switch to $BRANCH first"
 [ -z "$(git status --porcelain)" ] || echo "Note: uncommitted changes are not released."
 git fetch --quiet --tags "$REMOTE"
+git fetch --quiet --tags "$UPSTREAM"
 git merge-base --is-ancestor "$REMOTE/$BRANCH" HEAD || die "pull $REMOTE/$BRANCH first"
+
+if [ -z "$VERSION" ]; then
+	MERGE_BASE=$(git merge-base HEAD "$UPSTREAM/$UPSTREAM_BRANCH") ||
+		die "no common ancestor with $UPSTREAM/$UPSTREAM_BRANCH"
+	DEPLOY_VERSION_BASE=$(git describe --tags --abbrev=0 "$MERGE_BASE") ||
+		die "no upstream tag found at merge-base $MERGE_BASE"
+	DEPLOY_VERSION_BASE="${DEPLOY_VERSION_BASE#v}"
+	VERSION="${DEPLOY_VERSION_BASE}-${DEPLOY_VERSION_INTERNAL}"
+fi
+VERSION="${VERSION#v}"
+TAG="v$VERSION"
+# The updater on the server accepts the same format
+[[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]] || die "invalid version: $VERSION"
 ! git rev-parse --quiet --verify "refs/tags/$TAG" >/dev/null || die "$TAG already exists"
 
 LAST_TAG=$(git describe --tags --abbrev=0)
