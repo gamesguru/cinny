@@ -50,7 +50,15 @@ export const EventReaders = as<'div', EventReadersProps>(
     const membersAPI = useRoomMembersAPI();
     const { hour24Clock, dateFormatString } = useSettings();
 
-    const eventReceipt = useEventReceipts(roomId, eventId, ts, senderId, threadId);
+    const receipts = useEventReceipts(roomId, eventId, ts, senderId, threadId);
+    const { userId: selfId } = ct.session;
+    const readers: { userId: string; ts?: number }[] = [...receipts].sort((a, b) => b.ts - a.ts);
+    const selfIndex = readers.findIndex((reader) => reader.userId === selfId);
+    if (selfIndex === -1) {
+      readers.push({ userId: selfId });
+    } else if (senderId === selfId && selfIndex > 0) {
+      readers.unshift(...readers.splice(selfIndex, 1));
+    }
 
     const useAuthentication = useMediaAuthentication();
     const openProfile = useOpenUserRoomProfile();
@@ -74,58 +82,58 @@ export const EventReaders = as<'div', EventReadersProps>(
         <Box grow="Yes">
           <Scroll visibility="Hover" hideTrack size="300">
             <Box className={css.Content} direction="Column">
-              {Array.from(eventReceipt)
-                .sort((a, b) => b.ts - a.ts)
-                ?.map((receipt) => {
-                  const { userId, ts: timestamp } = receipt;
-                  const name = membersAPI.getName(userId);
-                  const avatarMxcUrl = membersAPI.getAvatar(userId);
-                  const avatarUrl = avatarMxcUrl
-                    ? mxcToHttp(ct.session.baseUrl, avatarMxcUrl, useAuthentication).thumbnail({
-                        width: 96,
-                        height: 96,
-                        method: 'crop',
-                      })
-                    : undefined;
+              {readers.map((receipt) => {
+                const { userId, ts: timestamp } = receipt;
+                const name = membersAPI.getName(userId);
+                const avatarMxcUrl = membersAPI.getAvatar(userId);
+                const avatarUrl = avatarMxcUrl
+                  ? mxcToHttp(ct.session.baseUrl, avatarMxcUrl, useAuthentication).thumbnail({
+                      width: 96,
+                      height: 96,
+                      method: 'crop',
+                    })
+                  : undefined;
 
-                  return (
-                    <MenuItem
-                      key={`${userId}${timestamp}`}
-                      style={{ padding: `0 ${config.space.S200}` }}
-                      radii="400"
-                      onClick={(event) => {
-                        openProfile(
-                          roomId,
-                          spaceId,
-                          userId,
-                          getMouseEventCords(event.nativeEvent),
-                          'Bottom'
-                        );
-                      }}
-                      before={
-                        <Avatar size="200">
-                          <UserAvatar
-                            userId={userId}
-                            src={avatarUrl ?? undefined}
-                            alt={name}
-                            renderFallback={() => <Icon size="50" src={Icons.User} filled />}
-                          />
-                        </Avatar>
-                      }
-                      after={
+                return (
+                  <MenuItem
+                    key={userId}
+                    style={{ padding: `0 ${config.space.S200}` }}
+                    radii="400"
+                    onClick={(event) => {
+                      openProfile(
+                        roomId,
+                        spaceId,
+                        userId,
+                        getMouseEventCords(event.nativeEvent),
+                        'Bottom'
+                      );
+                    }}
+                    before={
+                      <Avatar size="200">
+                        <UserAvatar
+                          userId={userId}
+                          src={avatarUrl ?? undefined}
+                          alt={name}
+                          renderFallback={() => <Icon size="50" src={Icons.User} filled />}
+                        />
+                      </Avatar>
+                    }
+                    after={
+                      timestamp !== undefined && (
                         <Time
                           hour24Clock={hour24Clock}
                           dateFormatString={dateFormatString}
                           ts={timestamp}
                         />
-                      }
-                    >
-                      <Text style={{ flexGrow: 1 }} size="T400" truncate>
-                        {name}
-                      </Text>
-                    </MenuItem>
-                  );
-                })}
+                      )
+                    }
+                  >
+                    <Text style={{ flexGrow: 1 }} size="T400" truncate>
+                      {name}
+                    </Text>
+                  </MenuItem>
+                );
+              })}
             </Box>
           </Scroll>
         </Box>

@@ -26,6 +26,7 @@ import { stopPropagation } from '../../../utils/keyboard';
 import { useRoomMembersAPI } from '../../../hooks/useRoomMembers';
 import { useRoom } from '../../../hooks/useRoom';
 import { useEventReceipts } from '../../../hooks/useEventReceipts';
+import { useClient } from '../../../hooks/useClient';
 
 export function FollowingMembersPlaceholder() {
   return <div className={css.FollowingMembersPlaceholder} />;
@@ -43,14 +44,18 @@ export function FollowingMembers({
   threadId?: string;
 }) {
   const roomId = useRoom();
+  const { userId } = useClient().session;
   const [open, setOpen] = useState(false);
   const membersAPI = useRoomMembersAPI();
 
   const receipts = useEventReceipts(roomId, eventId, ts, senderId, threadId);
 
   const names = useMemo(
-    () => receipts.map((receipt) => membersAPI.getName(receipt.userId)),
-    [receipts, membersAPI]
+    () =>
+      receipts
+        .filter((receipt) => senderId !== userId || receipt.userId !== userId)
+        .map((receipt) => membersAPI.getName(receipt.userId)),
+    [receipts, membersAPI, senderId, userId]
   );
 
   return (
