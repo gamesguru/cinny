@@ -8,7 +8,7 @@ Please see LICENSE file in root of repository for full details.
 */
 
 import React, { FormEventHandler, useCallback, useEffect, useState } from 'react';
-import { Box, Button, Chip, color, Icon, Icons, Spinner, Text, toRem } from 'folds';
+import { Box, Button, Checkbox, Chip, color, Icon, Icons, Spinner, Text, toRem } from 'folds';
 import { useAtomValue } from 'jotai';
 import FileSaver from 'file-saver';
 import { RoomKeys } from 'neurone/lib/crypto/machine';
@@ -29,16 +29,49 @@ import { useClient } from '../../../hooks/useClient';
 import { getMxIdLocalPart, getMxIdServer } from '../../../utils/matrix';
 import { formatFileTimestamp } from '../../../utils/time';
 
+const toSafeFilenamePart = (value: string): string => {
+  const safe = value
+    .replace(/[<>:"/\\|?*]/g, '_')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 60)
+    .replace(/[. ]+$/g, '');
+  return safe || 'Unknown';
+};
+
 function ExportKeys() {
   const ct = useClient();
   const alive = useAlive();
 
   const rooms = useAtomValue(allRoomsAtom);
   const encrypted = useObservableValue(ct.encryptedRooms);
+  const leftRooms = useObservableValue(ct.rooms.leave);
   const getRoomName = useGetRoomName(useRoomHeroes());
   const [selective, setSelective] = useState(false);
+  const [includeFormerRooms, setIncludeFormerRooms] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const missingSelection = selective && selected.length === 0;
+
+  const getExportRoomName = useCallback(
+    (roomId: string) => {
+      const name = getRoomName(roomId);
+      return name && name !== 'Unknown' ? name : roomId;
+    },
+    [getRoomName]
+  );
+
+  const joinedEncryptedRooms = rooms.filter((id) => encrypted.has(id));
+  const formerEncryptedRooms = leftRooms.filter((id) => encrypted.has(id) && !rooms.includes(id));
+  const availableRooms = includeFormerRooms
+    ? [...joinedEncryptedRooms, ...formerEncryptedRooms]
+    : joinedEncryptedRooms;
+
+  const handleIncludeFormerRoomsChange = (include: boolean) => {
+    setIncludeFormerRooms(include);
+    if (!include) {
+      setSelected((ids) => ids.filter((id) => joinedEncryptedRooms.includes(id)));
+    }
+  };
 
   const [exportState, exportKeys] = useAsyncCallback<void, Error, [string]>(
     useCallback(
@@ -50,6 +83,17 @@ function ExportKeys() {
           throw new Error('No keys are available on this device for the selected rooms.');
         }
         const scope = selective ? `Selected Rooms (${selected.length})` : 'All Rooms';
+        const selectedRoomNames = selective
+          ? selected
+              .slice(0, 2)
+              .map((id) => toSafeFilenamePart(getExportRoomName(id)))
+              .join(', ')
+          : '';
+        const extraRoomCount =
+          selective && selected.length > 2 ? ` (+${selected.length - 2} more)` : '';
+        const scopeLabel = selectedRoomNames
+          ? `${scope} - ${selectedRoomNames}${extraRoomCount}`
+          : scope;
 
         const encKeys = RoomKeys.encryptExportedRoomKeys(keysJSON, password, 500000);
 
@@ -63,10 +107,10 @@ function ExportKeys() {
         const server = getMxIdServer(ct.session.userId);
         FileSaver.saveAs(
           blob,
-          `Keys Backup - ${scope} - ${username} (${server}) - ${formatFileTimestamp(now)}.txt`
+          `Keys Backup - ${scopeLabel} - ${username} (${server}) - ${formatFileTimestamp(now)}.txt`
         );
       },
-      [ct, selective, selected]
+      [ct, selective, selected, getExportRoomName]
     )
   );
 
@@ -117,18 +161,31 @@ function ExportKeys() {
         {selective && (
           <Box direction="Column" gap="100">
             {!exporting && (
-              <Box>
+              <Box gap="200" alignItems="Center" wrap="Wrap">
                 <SelectRoomButton
-                  roomList={rooms.filter((id) => encrypted.has(id))}
+                  roomList={availableRooms}
                   selectedRooms={selected}
                   onChange={(ids) => setSelected(ids ?? [])}
-                  getRoomName={getRoomName}
+                  getRoomName={getExportRoomName}
                 />
+                <Box as="label" alignItems="Center" gap="100" style={{ cursor: 'pointer' }}>
+                  <Checkbox
+                    checked={includeFormerRooms}
+                    onClick={() => handleIncludeFormerRoomsChange(!includeFormerRooms)}
+                    variant="Primary"
+                    size="100"
+                    disabled={exporting}
+                  />
+                  <Text size="T200">
+                    Include former encrypted rooms
+                    {formerEncryptedRooms.length > 0 ? ` (${formerEncryptedRooms.length})` : ''}
+                  </Text>
+                </Box>
               </Box>
             )}
             {selected.map((id) => (
               <Text key={id} size="T200" style={{ overflowWrap: 'anywhere' }}>
-                {getRoomName(id)} ({id})
+                {getExportRoomName(id)} ({id})
               </Text>
             ))}
             <Text size="T200">
