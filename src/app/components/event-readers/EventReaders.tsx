@@ -34,21 +34,23 @@ import { mxcToHttp } from '../../../client/mxcToHttp';
 import { useRoom } from '../../hooks/useRoom';
 import { Time } from '../message';
 import { useSettings } from '../../state/hooks/settings';
-import { useEventReceiptsAfterTs } from '../../hooks/useEventReceipts';
+import { useEventReceipts } from '../../hooks/useEventReceipts';
 
 export type EventReadersProps = {
+  eventId: string;
   ts: number;
+  senderId?: string;
   threadId?: string;
   requestClose: () => void;
 };
 export const EventReaders = as<'div', EventReadersProps>(
-  ({ className, ts, threadId, requestClose, ...props }, ref) => {
+  ({ className, eventId, ts, senderId, threadId, requestClose, ...props }, ref) => {
     const ct = useClient();
     const roomId = useRoom();
     const membersAPI = useRoomMembersAPI();
     const { hour24Clock, dateFormatString } = useSettings();
 
-    const eventReceipt = useEventReceiptsAfterTs(roomId, ts, threadId);
+    const eventReceipt = useEventReceipts(roomId, eventId, ts, senderId, threadId);
 
     const useAuthentication = useMediaAuthentication();
     const openProfile = useOpenUserRoomProfile();

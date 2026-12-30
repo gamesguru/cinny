@@ -21,7 +21,11 @@ export function RoomViewFollowing() {
   const latestEvent = roomToLatestEvent.get(roomId);
 
   return latestEvent ? (
-    <FollowingMembers eventId={latestEvent.event_id} ts={latestEvent.origin_server_ts} />
+    <FollowingMembers
+      eventId={latestEvent.event_id}
+      ts={latestEvent.origin_server_ts}
+      senderId={latestEvent.sender}
+    />
   ) : (
     <FollowingMembersPlaceholder />
   );

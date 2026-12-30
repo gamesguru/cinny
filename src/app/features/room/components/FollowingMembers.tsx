@@ -23,9 +23,9 @@ import FocusTrap from 'focus-trap-react';
 import * as css from './styles.css';
 import { EventReaders } from '../../../components/event-readers';
 import { stopPropagation } from '../../../utils/keyboard';
-import { useClient } from '../../../hooks/useClient';
 import { useRoomMembersAPI } from '../../../hooks/useRoomMembers';
-import { useEventReciepts } from '../../../hooks/useEventReceipts';
+import { useRoom } from '../../../hooks/useRoom';
+import { useEventReceipts } from '../../../hooks/useEventReceipts';
 
 export function FollowingMembersPlaceholder() {
   return <div className={css.FollowingMembersPlaceholder} />;
@@ -34,25 +34,23 @@ export function FollowingMembersPlaceholder() {
 export function FollowingMembers({
   eventId,
   ts,
+  senderId,
   threadId,
 }: {
   eventId: string;
   ts: number;
+  senderId?: string;
   threadId?: string;
 }) {
-  const ct = useClient();
+  const roomId = useRoom();
   const [open, setOpen] = useState(false);
   const membersAPI = useRoomMembersAPI();
 
-  const receipts = useEventReciepts(eventId, threadId);
+  const receipts = useEventReceipts(roomId, eventId, ts, senderId, threadId);
 
   const names = useMemo(
-    () =>
-      receipts
-        ?.map((receipt) => receipt.userId)
-        .filter((readerId) => readerId !== ct.session.userId)
-        .map((readerId) => membersAPI.getName(readerId)) ?? [],
-    [ct, receipts, membersAPI]
+    () => receipts.map((receipt) => membersAPI.getName(receipt.userId)),
+    [receipts, membersAPI]
   );
 
   return (
@@ -69,7 +67,13 @@ export function FollowingMembers({
               }}
             >
               <Modal variant="Surface" size="300">
-                <EventReaders ts={ts} threadId={threadId} requestClose={() => setOpen(false)} />
+                <EventReaders
+                  eventId={eventId}
+                  ts={ts}
+                  senderId={senderId}
+                  threadId={threadId}
+                  requestClose={() => setOpen(false)}
+                />
               </Modal>
             </FocusTrap>
           </OverlayCenter>

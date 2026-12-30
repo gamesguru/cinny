@@ -21,6 +21,7 @@ export function ThreadViewFollowing({ threadTimeline }: { threadTimeline: Thread
       threadId={threadTimeline.threadId}
       eventId={latestEvent.event_id}
       ts={latestEvent.origin_server_ts}
+      senderId={latestEvent.sender}
     />
   ) : (
     <FollowingMembersPlaceholder />
