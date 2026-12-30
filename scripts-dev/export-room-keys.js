@@ -2,6 +2,8 @@
 (async () => {
   const roomId = window.prompt('Room ID to export (for example: !room:server)')?.trim();
   if (!roomId) throw new Error('A room ID is required');
+  const password = window.prompt('Password to encrypt the exported keys with');
+  if (!password) throw new Error('A password is required');
 
   function findCtx() {
     const isCt = (v) =>
@@ -100,7 +102,6 @@
     return;
   }
 
-  const password = 'password';
   const encrypted = ctx.machine.roomKeys.constructor.encryptExportedRoomKeys(
     JSON.stringify(roomKeys),
     password,
@@ -113,5 +114,5 @@
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 
-  console.log(`Saved cinny-room-keys.txt for ${roomId} with password:`, password);
+  console.log(`Saved cinny-room-keys.txt for ${roomId}`);
 })().catch((e) => console.error(e));
