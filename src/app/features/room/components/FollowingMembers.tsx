@@ -49,6 +49,7 @@ export function FollowingMembers({
   const membersAPI = useRoomMembersAPI();
 
   const receipts = useEventReceipts(roomId, eventId, ts, senderId, threadId);
+  const hasReceipts = receipts.length > 0;
 
   const names = useMemo(
     () =>
@@ -85,9 +86,9 @@ export function FollowingMembers({
         </Overlay>
       )}
       <Box
-        as={names.length > 0 ? 'button' : 'div'}
-        onClick={names.length > 0 ? () => setOpen(true) : undefined}
-        className={css.FollowingMembers({ clickable: names.length > 0 })}
+        as={hasReceipts ? 'button' : 'div'}
+        onClick={hasReceipts ? () => setOpen(true) : undefined}
+        className={css.FollowingMembers({ clickable: hasReceipts })}
         alignItems="Center"
         justifyContent="End"
         gap="200"
