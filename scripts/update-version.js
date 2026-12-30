@@ -40,7 +40,7 @@ files.forEach((filePath) => {
   }
 
   const content = fs.readFileSync(absPath, 'utf8');
-  const updated = content.replace(/v\d+\.\d+\.\d+/g, newVersionTag);
+  const updated = content.replace(/v\d+\.\d+\.\d+(-[\w.]+)?/g, newVersionTag);
 
   fs.writeFileSync(absPath, updated);
 
