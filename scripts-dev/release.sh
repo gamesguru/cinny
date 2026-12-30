@@ -22,11 +22,16 @@ die() {
 }
 
 DRY_RUN=""
+# npm consumes --dry-run itself instead of forwarding it to this script.
+if [ "${npm_config_dry_run:-}" = "true" ]; then
+	DRY_RUN=1
+fi
 VERSION=""
 for arg in "$@"; do
 	case "$arg" in
 	--dry-run) DRY_RUN=1 ;;
 	-*) die "unknown option: $arg" ;;
+	"") die "version cannot be empty" ;;
 	*) VERSION="$arg" ;;
 	esac
 done
