@@ -25,6 +25,7 @@ DRY_RUN=""
 # npm consumes --dry-run itself instead of forwarding it to this script.
 if [ "${npm_config_dry_run:-}" = "true" ]; then
 	DRY_RUN=1
+	unset npm_config_dry_run
 fi
 VERSION=""
 for arg in "$@"; do
