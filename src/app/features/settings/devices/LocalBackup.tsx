@@ -8,9 +8,15 @@ Please see LICENSE file in root of repository for full details.
 */
 
 import React, { FormEventHandler, useCallback, useEffect, useState } from 'react';
-import { Box, Button, color, Icon, Icons, Spinner, Text, toRem } from 'folds';
+import { Box, Button, Chip, color, Icon, Icons, Spinner, Text, toRem } from 'folds';
+import { useAtomValue } from 'jotai';
 import FileSaver from 'file-saver';
 import { RoomKeys } from 'neurone/lib/crypto/machine';
+import { allRoomsAtom } from '../../../state/room-list/roomList';
+import { useRoomHeroes } from '../../../hooks/storage/useRoomHeros';
+import { useGetRoomName } from '../../../hooks/storage/useGetRoomName';
+import { useObservableValue } from '../../../hooks/useObservableValue';
+import { SelectRoomButton } from '../../message-search/SearchFilters';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SettingTile } from '../../../components/setting-tile';
 import { SequenceCardStyle } from '../styles.css';
@@ -27,10 +33,23 @@ function ExportKeys() {
   const ct = useClient();
   const alive = useAlive();
 
+  const rooms = useAtomValue(allRoomsAtom);
+  const encrypted = useObservableValue(ct.encryptedRooms);
+  const getRoomName = useGetRoomName(useRoomHeroes());
+  const [selective, setSelective] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  const missingSelection = selective && selected.length === 0;
+
   const [exportState, exportKeys] = useAsyncCallback<void, Error, [string]>(
     useCallback(
       async (password) => {
-        const keysJSON = await ct.machine.roomKeys.exportRoomKeysToJson();
+        const keysJSON = selective
+          ? await ct.machine.roomKeys.exportSelectedRoomKeysToJson(new Set(selected))
+          : await ct.machine.roomKeys.exportRoomKeysToJson();
+        if (selective && JSON.parse(keysJSON).length === 0) {
+          throw new Error('No keys are available on this device for the selected rooms.');
+        }
+        const scope = selective ? `Selected Rooms (${selected.length})` : 'All Rooms';
 
         const encKeys = RoomKeys.encryptExportedRoomKeys(keysJSON, password, 500000);
 
@@ -44,10 +63,10 @@ function ExportKeys() {
         const server = getMxIdServer(ct.session.userId);
         FileSaver.saveAs(
           blob,
-          `Keys Bakup - ${username} (${server}) - ${formatFileTimestamp(now)}.txt`
+          `Keys Backup - ${scope} - ${username} (${server}) - ${formatFileTimestamp(now)}.txt`
         );
       },
-      [ct]
+      [ct, selective, selected]
     )
   );
 
@@ -55,7 +74,7 @@ function ExportKeys() {
 
   const handleSubmit: FormEventHandler<HTMLFormElement> = (evt) => {
     evt.preventDefault();
-    if (exporting) return;
+    if (exporting || missingSelection) return;
 
     const { passwordInput, confirmPasswordInput } = evt.target as HTMLFormElement & {
       passwordInput: HTMLInputElement;
@@ -78,6 +97,45 @@ function ExportKeys() {
   return (
     <SettingTile>
       <Box as="form" onSubmit={handleSubmit} direction="Column" gap="100">
+        <Text size="L400">Export keys for</Text>
+        <Box gap="200" alignItems="Center" wrap="Wrap">
+          {[false, true].map((selectedOnly) => (
+            <Chip
+              key={String(selectedOnly)}
+              type="button"
+              variant={selective === selectedOnly ? 'Success' : 'Surface'}
+              aria-pressed={selective === selectedOnly}
+              before={selective === selectedOnly && <Icon size="100" src={Icons.Check} />}
+              outlined
+              disabled={exporting}
+              onClick={() => setSelective(selectedOnly)}
+            >
+              <Text size="T200">{selectedOnly ? 'Selected rooms' : 'All rooms'}</Text>
+            </Chip>
+          ))}
+        </Box>
+        {selective && (
+          <Box direction="Column" gap="100">
+            {!exporting && (
+              <Box>
+                <SelectRoomButton
+                  roomList={rooms.filter((id) => encrypted.has(id))}
+                  selectedRooms={selected}
+                  onChange={(ids) => setSelected(ids ?? [])}
+                  getRoomName={getRoomName}
+                />
+              </Box>
+            )}
+            {selected.map((id) => (
+              <Text key={id} size="T200" style={{ overflowWrap: 'anywhere' }}>
+                {getRoomName(id)} ({id})
+              </Text>
+            ))}
+            <Text size="T200">
+              This includes all locally available message keys for the selected rooms.
+            </Text>
+          </Box>
+        )}
         <Box gap="200" alignItems="End">
           <ConfirmPasswordMatch initialValue>
             {(match, doMatch, passRef, confPassRef) => (
@@ -120,7 +178,7 @@ function ExportKeys() {
             fill="Soft"
             outlined
             radii="300"
-            disabled={exporting}
+            disabled={exporting || missingSelection}
             before={exporting ? <Spinner size="200" variant="Secondary" fill="Soft" /> : undefined}
           >
             <Text as="span" size="B400">

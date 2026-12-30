@@ -137,7 +137,7 @@ type SelectRoomButtonProps = {
   onChange: (rooms?: string[]) => void;
   getRoomName: GetRoomNameCallback;
 };
-function SelectRoomButton({
+export function SelectRoomButton({
   roomList,
   selectedRooms,
   onChange,
@@ -330,6 +330,7 @@ function SelectRoomButton({
       }
     >
       <Chip
+        type="button"
         onClick={handleOpenMenu}
         variant="SurfaceVariant"
         radii="Pill"
