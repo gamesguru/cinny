@@ -20,7 +20,7 @@ export function AuthFooter() {
       <Text
         as="a"
         size="T300"
-        href="https://github.com/cinnyapp/cinny/releases"
+        href="https://git.nutra.tk/wombat-foundation/cinny/releases"
         target="_blank"
         rel="noreferrer"
       >

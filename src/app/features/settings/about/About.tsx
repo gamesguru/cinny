@@ -68,7 +68,7 @@ export function About({ requestClose }: AboutProps) {
                   <Box gap="200" wrap="Wrap">
                     <Button
                       as="a"
-                      href="https://github.com/cinnyapp/cinny"
+                      href="https://git.nutra.tk/wombat-foundation/cinny"
                       rel="noreferrer noopener"
                       target="_blank"
                       variant="Secondary"
