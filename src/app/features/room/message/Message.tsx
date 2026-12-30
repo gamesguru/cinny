@@ -203,7 +203,7 @@ export const MessageReadReceiptItem = as<
   {
     eventId: string;
     ts: number;
-    senderId?: string;
+    senderId: string;
     threadId?: string;
     onClose?: () => void;
   }

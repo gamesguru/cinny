@@ -40,7 +40,7 @@ export function FollowingMembers({
 }: {
   eventId: string;
   ts: number;
-  senderId?: string;
+  senderId: string;
   threadId?: string;
 }) {
   const roomId = useRoom();

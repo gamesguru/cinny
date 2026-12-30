@@ -32,7 +32,7 @@ export const useEventReceipts = (
   roomId: string,
   eventId: string,
   ts: number,
-  senderId?: string,
+  senderId: string,
   threadId?: string
 ): EventReceipt[] => {
   const ct = useClient();
