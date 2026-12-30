@@ -88,6 +88,7 @@ export function FollowingMembers({
       <Box
         as={hasReceipts ? 'button' : 'div'}
         onClick={hasReceipts ? () => setOpen(true) : undefined}
+        aria-label={hasReceipts && names.length === 0 ? 'Seen by' : undefined}
         className={css.FollowingMembers({ clickable: hasReceipts })}
         alignItems="Center"
         justifyContent="End"
