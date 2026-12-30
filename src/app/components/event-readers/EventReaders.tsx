@@ -53,11 +53,12 @@ export const EventReaders = as<'div', EventReadersProps>(
     const receipts = useEventReceipts(roomId, eventId, ts, senderId, threadId);
     const { userId: selfId } = ct.session;
     const readers: { userId: string; ts?: number }[] = [...receipts].sort((a, b) => b.ts - a.ts);
-    const selfIndex = readers.findIndex((reader) => reader.userId === selfId);
-    if (selfIndex === -1) {
+    if (senderId === selfId) {
+      const selfIndex = readers.findIndex((reader) => reader.userId === selfId);
+      const selfReceipt = selfIndex >= 0 ? readers.splice(selfIndex, 1)[0] : undefined;
+      readers.unshift(selfReceipt ?? { userId: selfId });
+    } else if (!readers.some((reader) => reader.userId === selfId)) {
       readers.push({ userId: selfId });
-    } else if (senderId === selfId && selfIndex > 0) {
-      readers.unshift(...readers.splice(selfIndex, 1));
     }
 
     const useAuthentication = useMediaAuthentication();
