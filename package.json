@@ -19,7 +19,8 @@
     "prepare": "husky install",
     "commit": "git-cz",
     "bump": "node scripts/update-version.js",
-    "release": "bash scripts-dev/release.sh"
+    "release": "bash scripts-dev/release.sh",
+    "deploy": "bash scripts-dev/deploy.sh"
   },
   "lint-staged": {
     "*.{ts,tsx,js,jsx}": "eslint",
