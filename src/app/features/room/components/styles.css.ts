@@ -9,7 +9,7 @@ Please see LICENSE file in root of repository for full details.
 
 import { style } from '@vanilla-extract/css';
 import { RecipeVariants, recipe } from '@vanilla-extract/recipes';
-import { DefaultReset, color, config, toRem } from 'folds';
+import { DefaultReset, FocusOutline, color, config, toRem } from 'folds';
 
 export const TimelineDivider = style({
   position: 'relative',
@@ -61,6 +61,7 @@ export const FollowingMembersPlaceholder = style([
 export const FollowingMembers = recipe({
   base: [
     DefaultReset,
+    FocusOutline,
     {
       minHeight: toRem(28),
       padding: `0 ${config.space.S400}`,
