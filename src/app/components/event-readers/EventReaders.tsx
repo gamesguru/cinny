@@ -53,13 +53,8 @@ export const EventReaders = as<'div', EventReadersProps>(
     const receipts = useEventReceipts(roomId, eventId, ts, senderId, threadId);
     const { userId: selfId } = ct.session;
     const readers: { userId: string; ts?: number }[] = [...receipts].sort((a, b) => b.ts - a.ts);
-    // On our own message we count as its first reader, so list ourselves first
-    // even if our latest receipt is newer or older than the others.
-    if (senderId === selfId) {
-      const selfIndex = readers.findIndex((reader) => reader.userId === selfId);
-      const selfReceipt = selfIndex >= 0 ? readers.splice(selfIndex, 1)[0] : undefined;
-      readers.unshift(selfReceipt ?? { userId: selfId });
-    } else if (!readers.some((reader) => reader.userId === selfId)) {
+    // Always list ourselves, even if we have no receipt for this event yet.
+    if (!readers.some((reader) => reader.userId === selfId)) {
       readers.push({ userId: selfId });
     }
 
