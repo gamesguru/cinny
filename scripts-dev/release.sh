@@ -4,12 +4,13 @@ set -euo pipefail
 # Builds the committed state of dev and publishes it as a release on our forge.
 # Our servers install the latest release once a day.
 #
-# The version is built from DEPLOY_VERSION_INTERNAL in .env and the latest
-# upstream tag at the merge-base with upstream. An explicit version argument
-# overrides that.
+# The version is built from the latest upstream tag at the merge-base with
+# upstream and the next free -nutra.N suffix based on existing tags. Setting
+# DEPLOY_VERSION_INTERNAL in .env overrides the suffix; an explicit version
+# argument overrides the whole version.
 #
 # Usage:
-#   npm run release                    # .env: nutra.2 -> v5.0.3-nutra.2
+#   npm run release                    # v5.0.3-nutra.2 exists -> v5.0.3-nutra.3
 #   npm run release 5.0.4-nutra.1      # explicit version
 #   npm run release --dry-run          # only build, change and publish nothing
 #   npm run release -- --dry-run       # equivalent
@@ -44,17 +45,18 @@ for arg in "$@"; do
 	esac
 done
 
-if [ -z "$VERSION" ]; then
-	[ -f ./.env ] || die "missing .env; copy .env.template to .env and set DEPLOY_VERSION_INTERNAL"
+DEPLOY_VERSION_INTERNAL=""
+if [ -z "$VERSION" ] && [ -f ./.env ]; then
 	# Use a subshell, so that .env can't change the variables of this script
 	DEPLOY_VERSION_INTERNAL=$(
 		unset DEPLOY_VERSION_INTERNAL
 		# shellcheck source=/dev/null
 		source ./.env >/dev/null && printf '%s' "${DEPLOY_VERSION_INTERNAL:-}"
 	) || die "could not load .env"
-	[ -n "$DEPLOY_VERSION_INTERNAL" ] || die "DEPLOY_VERSION_INTERNAL is not set in .env"
-	[[ "$DEPLOY_VERSION_INTERNAL" =~ ^nutra\.[1-9][0-9]*$ ]] ||
-		die "invalid DEPLOY_VERSION_INTERNAL in .env: '$DEPLOY_VERSION_INTERNAL', expected e.g. nutra.3"
+	if [ -n "$DEPLOY_VERSION_INTERNAL" ]; then
+		[[ "$DEPLOY_VERSION_INTERNAL" =~ ^nutra\.[1-9][0-9]*$ ]] ||
+			die "invalid DEPLOY_VERSION_INTERNAL in .env: '$DEPLOY_VERSION_INTERNAL', expected e.g. nutra.3"
+	fi
 fi
 
 command -v tea >/dev/null || die "tea is not installed"
@@ -70,6 +72,18 @@ if [ -z "$VERSION" ]; then
 	DEPLOY_VERSION_BASE=$(git describe --tags --abbrev=0 "$MERGE_BASE") ||
 		die "no upstream tag found at merge-base $MERGE_BASE"
 	DEPLOY_VERSION_BASE="${DEPLOY_VERSION_BASE#v}"
+	if [ -z "$DEPLOY_VERSION_INTERNAL" ]; then
+		NEXT_INTERNAL=1
+		prefix="v${DEPLOY_VERSION_BASE}-nutra."
+		while IFS= read -r existing; do
+			[ -n "$existing" ] || continue
+			suffix="${existing#"$prefix"}"
+			if [[ "$suffix" =~ ^[1-9][0-9]*$ ]] && ((suffix >= NEXT_INTERNAL)); then
+				NEXT_INTERNAL=$((suffix + 1))
+			fi
+		done < <(git tag --list "${prefix}*")
+		DEPLOY_VERSION_INTERNAL="nutra.$NEXT_INTERNAL"
+	fi
 	VERSION="${DEPLOY_VERSION_BASE}-${DEPLOY_VERSION_INTERNAL}"
 fi
 VERSION="${VERSION#v}"
@@ -77,7 +91,7 @@ TAG="v$VERSION"
 # The updater on the server accepts the same format
 [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]] || die "invalid version: $VERSION"
 ! git rev-parse --quiet --verify "refs/tags/$TAG" >/dev/null ||
-	die "$TAG already exists; raise DEPLOY_VERSION_INTERNAL in .env"
+	die "$TAG already exists; if a previous push failed, check $REMOTE before retrying with the same version"
 
 LAST_TAG=$(git describe --tags --abbrev=0)
 NOTES=$(git log --no-merges --reverse --format='- %s' "$LAST_TAG..HEAD")
@@ -110,7 +124,10 @@ fi
 	cd "$WORK_DIR/cinny"
 	git commit --quiet --all --message "chore: set version to $TAG"
 	git tag --annotate "$TAG" --message "Cinny $TAG" --message "$NOTES"
-	git push --atomic "$REMOTE" "HEAD:refs/heads/$BRANCH" "refs/tags/$TAG"
+	if ! git push --atomic "$REMOTE" "HEAD:refs/heads/$BRANCH" "refs/tags/$TAG"; then
+		echo "Error: push failed for $TAG; keeping the local tag. Check $REMOTE before retrying with the same version." >&2
+		exit 1
+	fi
 )
 git merge --quiet --ff-only "$TAG" || echo "Note: run 'git pull' to get the version commit."
 
