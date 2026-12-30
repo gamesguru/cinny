@@ -44,10 +44,18 @@ for arg in "$@"; do
 	esac
 done
 
-[ -f ./.env ] || die "missing .env; copy .env.template to .env and set DEPLOY_VERSION_INTERNAL"
-# shellcheck source=/dev/null
-source ./.env
-[ -n "${DEPLOY_VERSION_INTERNAL:-}" ] || die "DEPLOY_VERSION_INTERNAL is not set in .env"
+if [ -z "$VERSION" ]; then
+	[ -f ./.env ] || die "missing .env; copy .env.template to .env and set DEPLOY_VERSION_INTERNAL"
+	# Use a subshell, so that .env can't change the variables of this script
+	DEPLOY_VERSION_INTERNAL=$(
+		unset DEPLOY_VERSION_INTERNAL
+		# shellcheck source=/dev/null
+		source ./.env >/dev/null && printf '%s' "${DEPLOY_VERSION_INTERNAL:-}"
+	) || die "could not load .env"
+	[ -n "$DEPLOY_VERSION_INTERNAL" ] || die "DEPLOY_VERSION_INTERNAL is not set in .env"
+	[[ "$DEPLOY_VERSION_INTERNAL" =~ ^nutra\.[1-9][0-9]*$ ]] ||
+		die "invalid DEPLOY_VERSION_INTERNAL in .env: '$DEPLOY_VERSION_INTERNAL', expected e.g. nutra.3"
+fi
 
 command -v tea >/dev/null || die "tea is not installed"
 [ "$(git branch --show-current)" == "$BRANCH" ] || die "switch to $BRANCH first"
@@ -68,7 +76,8 @@ VERSION="${VERSION#v}"
 TAG="v$VERSION"
 # The updater on the server accepts the same format
 [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]] || die "invalid version: $VERSION"
-! git rev-parse --quiet --verify "refs/tags/$TAG" >/dev/null || die "$TAG already exists"
+! git rev-parse --quiet --verify "refs/tags/$TAG" >/dev/null ||
+	die "$TAG already exists; raise DEPLOY_VERSION_INTERNAL in .env"
 
 LAST_TAG=$(git describe --tags --abbrev=0)
 NOTES=$(git log --no-merges --reverse --format='- %s' "$LAST_TAG..HEAD")
