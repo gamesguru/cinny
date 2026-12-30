@@ -91,7 +91,7 @@ TAG="v$VERSION"
 # The updater on the server accepts the same format
 [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.]+)?$ ]] || die "invalid version: $VERSION"
 ! git rev-parse --quiet --verify "refs/tags/$TAG" >/dev/null ||
-	die "$TAG already exists; if a previous push failed, check $REMOTE before retrying with the same version"
+	die "$TAG already exists; if a previous push failed, check 'git ls-remote $REMOTE refs/tags/$TAG' before retrying"
 
 LAST_TAG=$(git describe --tags --abbrev=0)
 NOTES=$(git log --no-merges --reverse --format='- %s' "$LAST_TAG..HEAD")
@@ -125,7 +125,11 @@ fi
 	git commit --quiet --all --message "chore: set version to $TAG"
 	git tag --annotate "$TAG" --message "Cinny $TAG" --message "$NOTES"
 	if ! git push --atomic "$REMOTE" "HEAD:refs/heads/$BRANCH" "refs/tags/$TAG"; then
-		echo "Error: push failed for $TAG; keeping the local tag. Check $REMOTE before retrying with the same version." >&2
+		echo "Error: push failed for $TAG; keeping the local tag." >&2
+		echo "Check whether the push landed: git ls-remote $REMOTE refs/tags/$TAG" >&2
+		echo "  listed: the push worked; run 'git pull $REMOTE $BRANCH', then create the release by hand from $TARBALL" >&2
+		echo "  empty: the push failed; run 'git tag -d $TAG', then release again" >&2
+		echo "  error: cannot tell yet; retry the ls-remote check later" >&2
 		exit 1
 	fi
 )
